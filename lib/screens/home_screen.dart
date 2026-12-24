@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:intl/intl.dart';
+import '../models/lukisan.dart';
 import '../providers/lukisan_provider.dart';
-import '../widgets/lukisan_card.dart';
-import 'detail_screen.dart';
-import 'cart_screen.dart';
 import 'admin_screen.dart';
-import 'transaksi_screen.dart';
+import 'cart_screen.dart';
+import 'detail_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
@@ -18,7 +17,20 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    Future.microtask(() => context.read<LukisanProvider>().loadData());
+    Future.microtask(() {
+      if (!mounted) {
+        return;
+      }
+      context.read<LukisanProvider>().loadData();
+    });
+  }
+
+  String formatRupiah(double price) {
+    final int p = price.toInt();
+    return 'Rp ${p.toString().replaceAllMapped(
+      RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+      (Match m) => '${m[1]}.',
+    )}';
   }
 
   @override
@@ -26,32 +38,44 @@ class _HomeScreenState extends State<HomeScreen> {
     final provider = context.watch<LukisanProvider>();
     final cart = context.watch<CartProvider>();
     final list = provider.filtered;
-    final kategoriList = ['Semua', 'Pemandangan', 'Kaligrafi', 'Abstrak'];
+    const kategoris = ['Semua', 'Pemandangan', 'Kaligrafi', 'Abstrak'];
 
     return Scaffold(
-      backgroundColor: const Color(0xFFFBF6F0),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF6A1B2A),
-        title: const Text('LAYASI ART', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, letterSpacing: 2)),
+        title: const Text('Layasi Art'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.receipt_long, color: Colors.white),
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TransaksiScreen())),
-          ),
-          IconButton(
-            icon: const Icon(Icons.admin_panel_settings, color: Colors.white),
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminScreen())),
+            icon: const Icon(Icons.admin_panel_settings),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => const AdminScreen()),
+              );
+            },
           ),
           Stack(
             children: [
               IconButton(
-                icon: const Icon(Icons.shopping_cart, color: Colors.white),
-                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CartScreen())),
+                icon: const Icon(Icons.shopping_cart),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (context) => const CartScreen()),
+                  );
+                },
               ),
               if (cart.totalItems > 0)
                 Positioned(
-                  right: 6, top: 6,
-                  child: CircleAvatar(radius: 9, backgroundColor: Colors.amber, child: Text('${cart.totalItems}', style: const TextStyle(fontSize: 10, color: Colors.black, fontWeight: FontWeight.bold))),
+                  right: 6,
+                  top: 6,
+                  child: CircleAvatar(
+                    radius: 10,
+                    backgroundColor: Colors.red,
+                    child: Text(
+                      '${cart.totalItems}',
+                      style: const TextStyle(fontSize: 10, color: Colors.white),
+                    ),
+                  ),
                 ),
             ],
           ),
@@ -62,12 +86,11 @@ class _HomeScreenState extends State<HomeScreen> {
           Padding(
             padding: const EdgeInsets.all(12),
             child: TextField(
-              onChanged: (v) => provider.setSearch(v),
-              decoration: InputDecoration(
-                hintText: 'Cari lukisan...',
-                prefixIcon: const Icon(Icons.search),
-                filled: true, fillColor: Colors.white,
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+              onChanged: (v) => context.read<LukisanProvider>().setSearch(v),
+              decoration: const InputDecoration(
+                hintText: 'Cari lukisan / pelukis...',
+                prefixIcon: Icon(Icons.search),
+                border: OutlineInputBorder(),
               ),
             ),
           ),
@@ -75,41 +98,94 @@ class _HomeScreenState extends State<HomeScreen> {
             height: 40,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              itemCount: kategoriList.length,
-              itemBuilder: (c, i) {
-                final k = kategoriList[i];
-                final aktif = provider.kategori == k;
+              itemCount: kategoris.length,
+              itemBuilder: (context, index) {
+                final k = kategoris[index];
+                final selected = provider.kategori == k;
                 return Padding(
-                  padding: const EdgeInsets.only(right: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: ChoiceChip(
                     label: Text(k),
-                    selected: aktif,
-                    selectedColor: const Color(0xFF6A1B2A),
-                    labelStyle: TextStyle(color: aktif ? Colors.white : Colors.black),
-                    onSelected: (_) => provider.setKategori(k),
+                    selected: selected,
+                    onSelected: (_) => context.read<LukisanProvider>().setKategori(k),
                   ),
                 );
               },
             ),
           ),
-          const SizedBox(height: 8),
           Expanded(
             child: list.isEmpty
                 ? const Center(child: Text('Lukisan tidak ditemukan'))
-                : GridView.builder(
-                    padding: const EdgeInsets.all(12),
-                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 2, childAspectRatio: 0.72, crossAxisSpacing: 10, mainAxisSpacing: 10),
+                : ListView.builder(
                     itemCount: list.length,
-                    itemBuilder: (c, i) {
-                      final l = list[i];
-                      return LukisanCard(
-                        lukisan: l,
-                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => DetailScreen(lukisan: l))),
-                        onAdd: () {
-                          cart.tambah(l.id!);
-                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${l.judul} ditambah ke keranjang')));
-                        },
+                    itemBuilder: (context, index) {
+                      final Lukisan p = list[index];
+                      return Card(
+                        margin: const EdgeInsets.all(10),
+                        child: InkWell(
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (context) => DetailScreen(lukisan: p)),
+                            );
+                          },
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              ClipRRect(
+                                borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+                                child: Image.network(
+                                  p.imageUrl,
+                                  height: 200,
+                                  width: double.infinity,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) {
+                                    return Container(
+                                      height: 200,
+                                      color: Colors.grey[300],
+                                      child: const Icon(Icons.broken_image, size: 50),
+                                    );
+                                  },
+                                ),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(p.judul, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                                    Text('${p.pelukis} - ${p.kategori}'),
+                                    const SizedBox(height: 4),
+                                    Text(p.deskripsi, maxLines: 2, overflow: TextOverflow.ellipsis),
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(formatRupiah(p.harga), style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green)),
+                                        Text('Stok: ${p.stok}'),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      child: ElevatedButton(
+                                        onPressed: p.stok > 0 && p.id != null
+                                            ? () {
+                                                context.read<CartProvider>().tambah(p.id!);
+                                                ScaffoldMessenger.of(context).showSnackBar(
+                                                  const SnackBar(content: Text('Ditambah ke keranjang')),
+                                                );
+                                              }
+                                            : null,
+                                        child: Text(p.stok > 0 ? 'Tambah Keranjang' : 'Habis'),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       );
                     },
                   ),

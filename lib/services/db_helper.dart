@@ -4,17 +4,14 @@ import '../models/lukisan.dart';
 
 class DbHelper {
   static Database? _db;
-
   static Future<Database> get database async {
     if (_db != null) return _db!;
     _db = await _initDb();
     return _db!;
   }
-
   static Future<Database> _initDb() async {
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, 'layasi_art.db');
-
     return await openDatabase(
       path,
       version: 1,
@@ -31,7 +28,6 @@ class DbHelper {
             stok INTEGER
           )
         ''');
-
         await db.execute('''
           CREATE TABLE transaksi(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -40,8 +36,6 @@ class DbHelper {
             items TEXT
           )
         ''');
-
-        // Data awal
         await db.insert('lukisan', {
           'judul': 'Senja di Jambi',
           'pelukis': 'Layasi',
@@ -72,33 +66,27 @@ class DbHelper {
       },
     );
   }
-
   static Future<List<Lukisan>> getAllLukisan() async {
     final db = await database;
     final result = await db.query('lukisan');
     return result.map((e) => Lukisan.fromMap(e)).toList();
   }
-
   static Future<int> insertLukisan(Lukisan l) async {
     final db = await database;
     return await db.insert('lukisan', l.toMap());
   }
-
   static Future<int> updateLukisan(Lukisan l) async {
     final db = await database;
     return await db.update('lukisan', l.toMap(), where: 'id = ?', whereArgs: [l.id]);
   }
-
   static Future<int> deleteLukisan(int id) async {
     final db = await database;
     return await db.delete('lukisan', where: 'id = ?', whereArgs: [id]);
   }
-
   static Future<int> insertTransaksi(String tanggal, double total, String items) async {
     final db = await database;
     return await db.insert('transaksi', {'tanggal': tanggal, 'total': total, 'items': items});
   }
-
   static Future<List<Map<String, dynamic>>> getAllTransaksi() async {
     final db = await database;
     return await db.query('transaksi', orderBy: 'id DESC');

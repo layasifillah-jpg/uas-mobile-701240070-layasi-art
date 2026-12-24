@@ -1,103 +1,112 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:intl/intl.dart';
 import '../models/lukisan.dart';
 import '../providers/lukisan_provider.dart';
 
 class AdminScreen extends StatelessWidget {
   const AdminScreen({super.key});
 
+  Future<void> showForm(BuildContext context, {Lukisan? lukisan}) async {
+    final judulCtrl = TextEditingController(text: lukisan?.judul ?? '');
+    final pelukisCtrl = TextEditingController(text: lukisan?.pelukis ?? '');
+    final hargaCtrl = TextEditingController(text: lukisan != null ? lukisan.harga.toStringAsFixed(0) : '');
+    final kategoriCtrl = TextEditingController(text: lukisan?.kategori ?? '');
+    final descCtrl = TextEditingController(text: lukisan?.deskripsi ?? '');
+    final imageCtrl = TextEditingController(text: lukisan?.imageUrl ?? '');
+    final stokCtrl = TextEditingController(text: lukisan != null ? lukisan.stok.toString() : '');
+
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: Text(lukisan == null ? 'Tambah Lukisan' : 'Edit Lukisan'),
+          content: SingleChildScrollView(
+            child: Column(
+              children: [
+                TextField(controller: judulCtrl, decoration: const InputDecoration(labelText: 'Judul')),
+                TextField(controller: pelukisCtrl, decoration: const InputDecoration(labelText: 'Pelukis')),
+                TextField(controller: hargaCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Harga')),
+                TextField(controller: kategoriCtrl, decoration: const InputDecoration(labelText: 'Kategori')),
+                TextField(controller: descCtrl, decoration: const InputDecoration(labelText: 'Deskripsi')),
+                TextField(controller: imageCtrl, decoration: const InputDecoration(labelText: 'URL Gambar')),
+                TextField(controller: stokCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Stok')),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Batal')),
+            ElevatedButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Simpan')),
+          ],
+        );
+      },
+    );
+
+    if (result == true) {
+      if (judulCtrl.text.isEmpty) {
+        return;
+      }
+      final data = Lukisan(
+        id: lukisan?.id,
+        judul: judulCtrl.text,
+        pelukis: pelukisCtrl.text,
+        harga: double.tryParse(hargaCtrl.text) ?? 0,
+        kategori: kategoriCtrl.text.isEmpty ? 'Abstrak' : kategoriCtrl.text,
+        deskripsi: descCtrl.text,
+        imageUrl: imageCtrl.text,
+        stok: int.tryParse(stokCtrl.text) ?? 0,
+      );
+      if (!context.mounted) {
+        return;
+      }
+      if (lukisan == null) {
+        await context.read<LukisanProvider>().tambah(data);
+      } else {
+        await context.read<LukisanProvider>().edit(data);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<LukisanProvider>();
-    final format = NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
-
     return Scaffold(
-      appBar: AppBar(title: const Text('Admin - Kelola Lukisan'), backgroundColor: const Color(0xFF6A1B2A), foregroundColor: Colors.white),
+      appBar: AppBar(title: const Text('Admin - Kelola Lukisan')),
       body: ListView.builder(
         itemCount: provider.list.length,
-        itemBuilder: (c, i) {
-          final l = provider.list[i];
-          return Card(
-            margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: ListTile(
-              leading: Image.network(l.imageUrl, width: 60, height: 60, fit: BoxFit.cover, errorBuilder: (c,e,s) => Container(width: 60, height: 60, color: Colors.grey[300], child: const Icon(Icons.image))),
-              title: Text(l.judul, style: const TextStyle(fontWeight: FontWeight.bold)),
-              subtitle: Text('${format.format(l.harga)} • Stok: ${l.stok} • ${l.kategori}'),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(icon: const Icon(Icons.edit, color: Colors.blue), onPressed: () => _showForm(context, lukisan: l)),
-                  IconButton(icon: const Icon(Icons.delete, color: Colors.red), onPressed: () async {
-                    final yakin = await showDialog<bool>(context: context, builder: (c) => AlertDialog(title: const Text('Hapus?'), content: Text('Hapus ${l.judul}?'), actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Batal')), TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Hapus'))]));
-                    if (yakin == true) await provider.hapus(l.id!);
-                  }),
-                ],
-              ),
+        itemBuilder: (context, index) {
+          final p = provider.list[index];
+          return ListTile(
+            leading: Image.network(
+              p.imageUrl,
+              width: 50,
+              height: 50,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) {
+                return const Icon(Icons.broken_image);
+              },
+            ),
+            title: Text(p.judul),
+            subtitle: Text('Stok: ${p.stok} - Rp ${p.harga.toInt()}'),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(icon: const Icon(Icons.edit), onPressed: () => showForm(context, lukisan: p)),
+                IconButton(
+                  icon: const Icon(Icons.delete, color: Colors.red),
+                  onPressed: () async {
+                    if (p.id != null) {
+                      await context.read<LukisanProvider>().hapus(p.id!);
+                    }
+                  },
+                ),
+              ],
             ),
           );
         },
       ),
       floatingActionButton: FloatingActionButton(
-        backgroundColor: const Color(0xFF6A1B2A),
-        onPressed: () => _showForm(context),
-        child: const Icon(Icons.add, color: Colors.white),
-      ),
-    );
-  }
-
-  void _showForm(BuildContext context, {Lukisan? lukisan}) {
-    final judulC = TextEditingController(text: lukisan?.judul ?? '');
-    final pelukisC = TextEditingController(text: lukisan?.pelukis ?? '');
-    final hargaC = TextEditingController(text: lukisan != null ? lukisan.harga.toInt().toString() : '');
-    final stokC = TextEditingController(text: lukisan != null ? lukisan.stok.toString() : '');
-    final deskripsiC = TextEditingController(text: lukisan?.deskripsi ?? '');
-    final imageC = TextEditingController(text: lukisan?.imageUrl ?? '');
-    String kategori = lukisan?.kategori ?? 'Pemandangan';
-
-    showDialog(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(lukisan == null ? 'Tambah Lukisan' : 'Edit Lukisan'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: judulC, decoration: const InputDecoration(labelText: 'Judul')),
-              TextField(controller: pelukisC, decoration: const InputDecoration(labelText: 'Pelukis')),
-              TextField(controller: hargaC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Harga')),
-              TextField(controller: stokC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Stok')),
-              TextField(controller: deskripsiC, decoration: const InputDecoration(labelText: 'Deskripsi')),
-              TextField(controller: imageC, decoration: const InputDecoration(labelText: 'Link Gambar (URL)')),
-              DropdownButton<String>(
-                value: kategori, isExpanded: true,
-                items: ['Pemandangan', 'Kaligrafi', 'Abstrak'].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
-                onChanged: (v) { if (v != null) kategori = v; },
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Batal')),
-          ElevatedButton(
-            onPressed: () async {
-              final data = Lukisan(
-                id: lukisan?.id,
-                judul: judulC.text,
-                pelukis: pelukisC.text,
-                harga: double.tryParse(hargaC.text) ?? 0,
-                kategori: kategori,
-                deskripsi: deskripsiC.text,
-                imageUrl: imageC.text.isEmpty ? 'https://images.unsplash.com/photo-1541961017774-22349e4a1262?w=800' : imageC.text,
-                stok: int.tryParse(stokC.text) ?? 0,
-              );
-              if (lukisan == null) await context.read<LukisanProvider>().tambah(data);
-              else await context.read<LukisanProvider>().edit(data);
-              if (context.mounted) Navigator.pop(c);
-            },
-            child: const Text('Simpan'),
-          ),
-        ],
+        onPressed: () => showForm(context),
+        child: const Icon(Icons.add),
       ),
     );
   }

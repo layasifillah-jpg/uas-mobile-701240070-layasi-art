@@ -7,7 +7,6 @@ import '../providers/lukisan_provider.dart';
 class DetailScreen extends StatelessWidget {
   final Lukisan lukisan;
   const DetailScreen({super.key, required this.lukisan});
-
   @override
   Widget build(BuildContext context) {
     final format = NumberFormat.currency(locale: 'id_ID', symbol: 'Rp ', decimalDigits: 0);
